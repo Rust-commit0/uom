@@ -97,364 +97,162 @@
 #[macro_export]
 macro_rules! quantity {
     (
-        $(#[$quantity_attr:meta])* quantity: $quantity:ident; $description:expr;
-        $(#[$dim_attr:meta])* dimension: $system:ident<$($dimension:ident),+>;
-        $(kind: $kind:ty;)?
-        units {
-            $($(#[$unit_attr:meta])* @$unit:ident: $coefficient:expr $(, $constant:expr)?;
-                $abbreviation:expr, $singular:expr, $plural:expr;)+
-        }
+        $(#[$quantity_attr:meta])* quantity : $quantity:ident; $description:expr;
+        $(#[$dim_attr:meta])* dimension : $system:ident <$($dimension:ident),+>; $(kind :
+        $kind:ty;)? units { $($(#[$unit_attr:meta])* @$unit:ident : $coefficient:expr $(,
+        $constant:expr)?; $abbreviation:expr, $singular:expr, $plural:expr;)+ }
     ) => {
-        mod __system {
-            pub use super::super::*;
-        }
-
-        $(#[$dim_attr])*
-        pub type Dimension = __system::$system<$($crate::typenum::$dimension),+,
-            quantity_kind!($($kind)?)>;
-
-        $(#[$quantity_attr])*
-        ///
-        /// ## Generic Parameters
-        /// * `U`: Base units.
-        /// * `V`: Underlying storage type.
-        pub type $quantity<U, V> = __system::Quantity<Dimension, U, V>;
-
-        /// Marker trait to identify measurement units for the quantity. See
-        /// [`Unit`](__system::Unit).
-        pub trait Unit: __system::Unit {}
-
-        /// Trait to identify [units][units] which have a [conversion factor][factor] for the
-        /// `Quantity`. See [`crate::Conversion<V>`].
-        ///
-        /// ## Generic Parameters
-        /// * `V`: Underlying storage type trait is implemented for.
-        ///
-        /// [units]: https://jcgm.bipm.org/vim/en/1.13.html
-        /// [factor]: https://jcgm.bipm.org/vim/en/1.24.html
-        #[allow(dead_code)]
-        pub trait Conversion<V>: Unit + $crate::Conversion<V, T = <V as $crate::Conversion<V>>::T>
-        where
-            V: $crate::Conversion<V>,
-        {
-            test! {
-            /// Check unit validity to ensure the unit is valid for the underlying storage type.
-            fn is_valid() -> bool;}
-        }
-
-        unit_units! {
-            $($(#[$unit_attr])* @$unit: $coefficient $(, $constant)?;
-                $abbreviation, $singular, $plural;)+
-        }
-
-        /// Quantity description.
-        #[must_use = "method returns a static value"]
-        #[allow(dead_code)]
-        #[inline(always)]
-        pub const fn description() -> &'static str {
-            $description
-        }
-
-        /// Unit enum.
-        #[allow(non_camel_case_types)]
-        #[non_exhaustive]
-        #[allow(clippy::manual_non_exhaustive)]
-        #[derive(Debug, Clone, Copy)]
-        pub enum Units {
-            $(#[allow(clippy::empty_docs)] // macros cannot expand to enum variants
-            #[doc=$plural]
-            $unit,)+
-        }
-
-        impl Units {
-            /// Unit abbreviation.
-            #[must_use = "method returns a static value"]
-            #[allow(dead_code)]
-            pub fn abbreviation(&self) -> &'static str {
-                match self {
-                    $(Units::$unit => $abbreviation,)+
-                }
-            }
-
-            /// Unit singular description.
-            #[must_use = "method returns a static value"]
-            #[allow(dead_code)]
-            pub fn singular(&self) -> &'static str {
-                match self {
-                    $(Units::$unit => $singular,)+
-                }
-            }
-
-            /// Unit plural description.
-            #[must_use = "method returns a static value"]
-            #[allow(dead_code)]
-            pub fn plural(&self) -> &'static str {
-                match self {
-                    $(Units::$unit => $plural,)+
-                }
-            }
-        }
-
-        static ALL_UNITS: &[Units] = &[
-            $(Units::$unit,)+
-        ];
-
-        /// Iterate over all defined units for this quantity.
-        #[allow(dead_code)]
-        pub fn units() -> impl Iterator<Item = Units> {
-            ALL_UNITS.iter().copied()
-        }
-
-        impl<U, V> $quantity<U, V>
-        where
-            U: __system::Units<V> + ?Sized,
-            V: $crate::num::Num + $crate::Conversion<V>,
-        {
-            /// Create a new quantity from the given value and measurement unit.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method produces a new value"]
-            #[inline(always)]
-            pub fn new<N>(v: V) -> Self
-            where
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                $quantity {
-                    dimension: $crate::lib::marker::PhantomData,
-                    units: $crate::lib::marker::PhantomData,
-                    value: __system::to_base::<Dimension, U, V, N>(&v),
-                }
-            }
-
-            /// Retrieve the value of the quantity in the given measurement unit.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new number and does not mutate the original value"]
-            #[inline(always)]
-            pub fn get<N>(&self) -> V
-            where
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                __system::from_base::<Dimension, U, V, N>(&self.value)
-            }
-
-            /// Returns the largest integer less than or equal to a number in the given
-            /// measurement unit.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new number and does not mutate the original value"]
-            #[inline(always)]
-            pub fn floor<N>(self) -> Self
-            where
-                V: $crate::num::Float,
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                Self::new::<N>(self.get::<N>().floor())
-            }
-
-            /// Returns the smallest integer less than or equal to a number in the given
-            /// measurement unit.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new number and does not mutate the original value"]
-            #[inline(always)]
-            pub fn ceil<N>(self) -> Self
-            where
-                V: $crate::num::Float,
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                Self::new::<N>(self.get::<N>().ceil())
-            }
-
-            /// Returns the nearest integer to a number in the in given measurement unit.
-            /// Round half-way cases away from 0.0.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new number and does not mutate the original value"]
-            #[inline(always)]
-            pub fn round<N>(self) -> Self
-            where
-                V: $crate::num::Float,
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                Self::new::<N>(self.get::<N>().round())
-            }
-
-            /// Returns the integer part of a number in the given measurement unit.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new number and does not mutate the original value"]
-            #[inline(always)]
-            pub fn trunc<N>(self) -> Self
-            where
-                V: $crate::num::Float,
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                Self::new::<N>(self.get::<N>().trunc())
-            }
-
-            /// Returns the fractional part of a number in the given measurement unit.
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new number and does not mutate the original value"]
-            #[inline(always)]
-            pub fn fract<N>(self) -> Self
-            where
-                V: $crate::num::Float,
-                N: Unit + $crate::Conversion<V, T = V::T>,
-            {
-                Self::new::<N>(self.get::<N>().fract())
-            }
-
-            /// Creates a struct that can be used to format a compatible quantity for display.
-            ///
-            /// # Notes
-            /// The return value of this method cannot be used to print directly, but is instead
-            /// used to format quantities and can be reused; see
-            /// [`Arguments::with`](super::fmt::Arguments::with()) and the examples below.
-            ///
-            /// If you do not need to format multiple quantities, consider using
-            /// [`into_format_args`](#method.into_format_args) instead.
-            ///
-            /// # Examples
-            #[doc = doc_example!()]
-            /// # use uom::si::f32::*;
-            /// # use uom::si::time::{femtosecond, picosecond};
-            /// # use uom::si::fmt::Arguments;
-            /// # use uom::fmt::DisplayStyle::*;
-            /// let t1 = Time::new::<femtosecond>(1.0_E-1);
-            /// let t2 = Time::new::<picosecond>(1.0_E-1);
-            /// let a = Time::format_args(femtosecond, Description);
-            ///
-            /// assert_eq!("0.1 femtoseconds", format!("{}", a.with(t1)));
-            /// assert_eq!("100 femtoseconds", format!("{}", a.with(t2)));
-            /// ```
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new object"]
-            pub fn format_args<N>(
-                _unit: N,
-                style: $crate::fmt::DisplayStyle
-            ) -> __system::fmt::Arguments<Dimension, N>
-            where
-                N: Unit
-            {
-                __system::fmt::Arguments {
-                    dimension: $crate::lib::marker::PhantomData,
-                    unit: $crate::lib::marker::PhantomData,
-                    style,
-                }
-            }
-
-            /// Creates a struct that formats `self` for display.
-            ///
-            /// # Notes
-            /// Unlike [`format_args`](#method.format_args), the return value of this method can be
-            /// used directly for display. It will format the value of `self` for the quantity on
-            /// which it is called and nothing else.
-            ///
-            /// If you wish to reuse the return value to format multiple quantities, use
-            /// [`format_args`](#method.format_args) instead.
-            ///
-            /// # Examples
-            #[doc = doc_example!()]
-            /// # use uom::si::f32::*;
-            /// # use uom::si::time::{femtosecond, picosecond};
-            /// # use uom::si::fmt::Arguments;
-            /// # use uom::fmt::DisplayStyle::*;
-            /// let t = Time::new::<picosecond>(1.0_E-1);
-            /// let a = t.into_format_args(femtosecond, Description);
-            ///
-            /// assert_eq!("100 femtoseconds", format!("{}", a));
-            /// ```
-            ///
-            /// ## Generic Parameters
-            /// * `N`: Unit.
-            #[must_use = "method returns a new object and does not mutate the original one"]
-            pub fn into_format_args<N>(
-                self,
-                _unit: N,
-                style: $crate::fmt::DisplayStyle
-            ) -> __system::fmt::QuantityArguments<Dimension, U, V, N>
-            where
-                N: Unit
-            {
-                __system::fmt::QuantityArguments {
-                    arguments: __system::fmt::Arguments {
-                        dimension: $crate::lib::marker::PhantomData,
-                        unit: $crate::lib::marker::PhantomData,
-                        style,
-                    },
-                    quantity: self,
-                }
-            }
-        }
-
-        impl<N> __system::fmt::Arguments<Dimension, N>
-        where
-            N: __system::Unit + Unit,
-        {
-            /// Specifies a quantity to display.
-            ///
-            /// ## Generic Parameters
-            /// * `U`: Base units.
-            /// * `V`: Underlying storage type trait is implemented for.
-            #[must_use = "method returns a new object and does not mutate the original one"]
-            pub fn with<U, V>(
-                self,
-                quantity: $quantity<U, V>
-            ) -> __system::fmt::QuantityArguments<Dimension, U, V, N>
-            where
-                U: __system::Units<V> + ?Sized,
-                V: $crate::num::Num + $crate::Conversion<V>,
-            {
-                __system::fmt::QuantityArguments {
-                    arguments: self,
-                    quantity,
-                }
-            }
-        }
-
-        mod str {
-            storage_types! {
-                use $crate::lib::str::FromStr;
-                use $crate::str::ParseQuantityError::*;
-
-                impl<U> FromStr for super::super::$quantity<U, V>
-                where
-                    U: super::super::__system::Units<V> + ?Sized,
-                {
-                    type Err = $crate::str::ParseQuantityError;
-
-                    fn from_str(s: &str) -> Result<Self, Self::Err> {
-                        let mut parts = s.splitn(2, ' ');
-                        let value = parts.next().unwrap();
-                        let unit = parts.next().ok_or(NoSeparator)?;
-                        let value = value.parse::<V>().map_err(|_| ValueParseError)?;
-
-                        #[allow(unreachable_patterns)]
-                        match unit.trim() {
-                            $($abbreviation | $singular | $plural => Ok(Self::new::<super::super::$unit>(value)),)+
-                            _ => Err(UnknownUnit),
-                        }
-                    }
-                }
-            }
-        }
+        mod __system { pub use super::super::*; } $(#[$dim_attr])* pub type Dimension =
+        __system::$system <$($crate::typenum::$dimension),+, quantity_kind!($($kind)?) >;
+        $(#[$quantity_attr])* #[doc = ""] #[doc = " ## Generic Parameters"] #[doc =
+        " * `U`: Base units."] #[doc = " * `V`: Underlying storage type."] pub type
+        $quantity < U, V > = __system::Quantity < Dimension, U, V >; #[doc =
+        " Marker trait to identify measurement units for the quantity. See"] #[doc =
+        " [`Unit`](__system::Unit)."] pub trait Unit : __system::Unit {} #[doc =
+        " Trait to identify [units][units] which have a [conversion factor][factor] for the"]
+        #[doc = " `Quantity`. See [`crate::Conversion<V>`]."] #[doc = ""] #[doc =
+        " ## Generic Parameters"] #[doc =
+        " * `V`: Underlying storage type trait is implemented for."] #[doc = ""] #[doc =
+        " [units]: https://jcgm.bipm.org/vim/en/1.13.html"] #[doc =
+        " [factor]: https://jcgm.bipm.org/vim/en/1.24.html"] #[allow(dead_code)] pub
+        trait Conversion < V >: Unit + $crate::Conversion < V, T = < V as
+        $crate::Conversion < V >>::T > where V : $crate::Conversion < V >, { test! {
+        #[doc =
+        " Check unit validity to ensure the unit is valid for the underlying storage type."]
+        fn is_valid() -> bool; } } unit_units! { $($(#[$unit_attr])* @$unit :
+        $coefficient $(, $constant)?; $abbreviation, $singular, $plural;)+ } #[doc =
+        " Quantity description."] #[must_use = "method returns a static value"]
+        #[allow(dead_code)] #[inline(always)] pub const fn description() -> &'static str
+        { $description } #[doc = " Unit enum."] #[allow(non_camel_case_types)]
+        #[non_exhaustive] #[allow(clippy::manual_non_exhaustive)] #[derive(Debug, Clone,
+        Copy)] pub enum Units { $(#[allow(clippy::empty_docs)] #[doc =$plural] $unit,)+ }
+        impl Units { #[doc = " Unit abbreviation."] #[must_use =
+        "method returns a static value"] #[allow(dead_code)] pub fn abbreviation(& self)
+        -> &'static str { match self { $(Units::$unit => $abbreviation,)+ } } #[doc =
+        " Unit singular description."] #[must_use = "method returns a static value"]
+        #[allow(dead_code)] pub fn singular(& self) -> &'static str { match self {
+        $(Units::$unit => $singular,)+ } } #[doc = " Unit plural description."]
+        #[must_use = "method returns a static value"] #[allow(dead_code)] pub fn plural(&
+        self) -> &'static str { match self { $(Units::$unit => $plural,)+ } } } static
+        ALL_UNITS : & [Units] = & [$(Units::$unit,)+]; #[doc =
+        " Iterate over all defined units for this quantity."] #[allow(dead_code)] pub fn
+        units() -> impl Iterator < Item = Units > { ALL_UNITS.iter().copied() } impl < U,
+        V > $quantity < U, V > where U : __system::Units < V > + ? Sized, V :
+        $crate::num::Num + $crate::Conversion < V >, { #[doc =
+        " Create a new quantity from the given value and measurement unit."] #[doc = ""]
+        #[doc = " ## Generic Parameters"] #[doc = " * `N`: Unit."] #[must_use =
+        "method produces a new value"] #[inline(always)] pub fn new < N > (v : V) -> Self
+        where N : Unit + $crate::Conversion < V, T = V::T >, { $quantity { dimension :
+        $crate::lib::marker::PhantomData, units : $crate::lib::marker::PhantomData, value
+        : __system::to_base::< Dimension, U, V, N > (& v), } } #[doc =
+        " Retrieve the value of the quantity in the given measurement unit."] #[doc = ""]
+        #[doc = " ## Generic Parameters"] #[doc = " * `N`: Unit."] #[must_use =
+        "method returns a new number and does not mutate the original value"]
+        #[inline(always)] pub fn get < N > (& self) -> V where N : Unit +
+        $crate::Conversion < V, T = V::T >, { __system::from_base::< Dimension, U, V, N >
+        (& self.value) } #[doc =
+        " Returns the largest integer less than or equal to a number in the given"] #[doc
+        = " measurement unit."] #[doc = ""] #[doc = " ## Generic Parameters"] #[doc =
+        " * `N`: Unit."] #[must_use =
+        "method returns a new number and does not mutate the original value"]
+        #[inline(always)] pub fn floor < N > (self) -> Self where V : $crate::num::Float,
+        N : Unit + $crate::Conversion < V, T = V::T >, { Self::new::< N > (self.get::< N
+        > ().floor()) } #[doc =
+        " Returns the smallest integer less than or equal to a number in the given"]
+        #[doc = " measurement unit."] #[doc = ""] #[doc = " ## Generic Parameters"] #[doc
+        = " * `N`: Unit."] #[must_use =
+        "method returns a new number and does not mutate the original value"]
+        #[inline(always)] pub fn ceil < N > (self) -> Self where V : $crate::num::Float,
+        N : Unit + $crate::Conversion < V, T = V::T >, { Self::new::< N > (self.get::< N
+        > ().ceil()) } #[doc =
+        " Returns the nearest integer to a number in the in given measurement unit."]
+        #[doc = " Round half-way cases away from 0.0."] #[doc = ""] #[doc =
+        " ## Generic Parameters"] #[doc = " * `N`: Unit."] #[must_use =
+        "method returns a new number and does not mutate the original value"]
+        #[inline(always)] pub fn round < N > (self) -> Self where V : $crate::num::Float,
+        N : Unit + $crate::Conversion < V, T = V::T >, { Self::new::< N > (self.get::< N
+        > ().round()) } #[doc =
+        " Returns the integer part of a number in the given measurement unit."] #[doc =
+        ""] #[doc = " ## Generic Parameters"] #[doc = " * `N`: Unit."] #[must_use =
+        "method returns a new number and does not mutate the original value"]
+        #[inline(always)] pub fn trunc < N > (self) -> Self where V : $crate::num::Float,
+        N : Unit + $crate::Conversion < V, T = V::T >, { Self::new::< N > (self.get::< N
+        > ().trunc()) } #[doc =
+        " Returns the fractional part of a number in the given measurement unit."] #[doc
+        = ""] #[doc = " ## Generic Parameters"] #[doc = " * `N`: Unit."] #[must_use =
+        "method returns a new number and does not mutate the original value"]
+        #[inline(always)] pub fn fract < N > (self) -> Self where V : $crate::num::Float,
+        N : Unit + $crate::Conversion < V, T = V::T >, { Self::new::< N > (self.get::< N
+        > ().fract()) } #[doc =
+        " Creates a struct that can be used to format a compatible quantity for display."]
+        #[doc = ""] #[doc = " # Notes"] #[doc =
+        " The return value of this method cannot be used to print directly, but is instead"]
+        #[doc = " used to format quantities and can be reused; see"] #[doc =
+        " [`Arguments::with`](super::fmt::Arguments::with()) and the examples below."]
+        #[doc = ""] #[doc =
+        " If you do not need to format multiple quantities, consider using"] #[doc =
+        " [`into_format_args`](#method.into_format_args) instead."] #[doc = ""] #[doc =
+        " # Examples"] #[doc = doc_example!()] #[doc = " # use uom::si::f32::*;"] #[doc =
+        " # use uom::si::time::{femtosecond, picosecond};"] #[doc =
+        " # use uom::si::fmt::Arguments;"] #[doc = " # use uom::fmt::DisplayStyle::*;"]
+        #[doc = " let t1 = Time::new::<femtosecond>(1.0_E-1);"] #[doc =
+        " let t2 = Time::new::<picosecond>(1.0_E-1);"] #[doc =
+        " let a = Time::format_args(femtosecond, Description);"] #[doc = ""] #[doc =
+        " assert_eq!(\"0.1 femtoseconds\", format!(\"{}\", a.with(t1)));"] #[doc =
+        " assert_eq!(\"100 femtoseconds\", format!(\"{}\", a.with(t2)));"] #[doc =
+        " ```"] #[doc = ""] #[doc = " ## Generic Parameters"] #[doc = " * `N`: Unit."]
+        #[must_use = "method returns a new object"] pub fn format_args < N > (_unit : N,
+        style : $crate::fmt::DisplayStyle) -> __system::fmt::Arguments < Dimension, N >
+        where N : Unit { __system::fmt::Arguments { dimension :
+        $crate::lib::marker::PhantomData, unit : $crate::lib::marker::PhantomData, style,
+        } } #[doc = " Creates a struct that formats `self` for display."] #[doc = ""]
+        #[doc = " # Notes"] #[doc =
+        " Unlike [`format_args`](#method.format_args), the return value of this method can be"]
+        #[doc =
+        " used directly for display. It will format the value of `self` for the quantity on"]
+        #[doc = " which it is called and nothing else."] #[doc = ""] #[doc =
+        " If you wish to reuse the return value to format multiple quantities, use"]
+        #[doc = " [`format_args`](#method.format_args) instead."] #[doc = ""] #[doc =
+        " # Examples"] #[doc = doc_example!()] #[doc = " # use uom::si::f32::*;"] #[doc =
+        " # use uom::si::time::{femtosecond, picosecond};"] #[doc =
+        " # use uom::si::fmt::Arguments;"] #[doc = " # use uom::fmt::DisplayStyle::*;"]
+        #[doc = " let t = Time::new::<picosecond>(1.0_E-1);"] #[doc =
+        " let a = t.into_format_args(femtosecond, Description);"] #[doc = ""] #[doc =
+        " assert_eq!(\"100 femtoseconds\", format!(\"{}\", a));"] #[doc = " ```"] #[doc =
+        ""] #[doc = " ## Generic Parameters"] #[doc = " * `N`: Unit."] #[must_use =
+        "method returns a new object and does not mutate the original one"] pub fn
+        into_format_args < N > (self, _unit : N, style : $crate::fmt::DisplayStyle) ->
+        __system::fmt::QuantityArguments < Dimension, U, V, N > where N : Unit {
+        __system::fmt::QuantityArguments { arguments : __system::fmt::Arguments {
+        dimension : $crate::lib::marker::PhantomData, unit :
+        $crate::lib::marker::PhantomData, style, }, quantity : self, } } } impl < N >
+        __system::fmt::Arguments < Dimension, N > where N : __system::Unit + Unit, {
+        #[doc = " Specifies a quantity to display."] #[doc = ""] #[doc =
+        " ## Generic Parameters"] #[doc = " * `U`: Base units."] #[doc =
+        " * `V`: Underlying storage type trait is implemented for."] #[must_use =
+        "method returns a new object and does not mutate the original one"] pub fn with <
+        U, V > (self, quantity : $quantity < U, V >) -> __system::fmt::QuantityArguments
+        < Dimension, U, V, N > where U : __system::Units < V > + ? Sized, V :
+        $crate::num::Num + $crate::Conversion < V >, { __system::fmt::QuantityArguments {
+        arguments : self, quantity, } } } mod str { storage_types! { use
+        $crate::lib::str::FromStr; use $crate::str::ParseQuantityError::*; impl < U >
+        FromStr for super::super::$quantity < U, V > where U :
+        super::super::__system::Units < V > + ? Sized, { type Err =
+        $crate::str::ParseQuantityError; fn from_str(s : & str) -> Result < Self,
+        Self::Err > { let mut parts = s.splitn(2, ' '); let value = parts.next()
+        .unwrap(); let unit = parts.next().ok_or(NoSeparator) ?; let value = value
+        .parse::< V > ().map_err(| _ | ValueParseError) ?; #[allow(unreachable_patterns)]
+        match unit.trim() { $($abbreviation | $singular | $plural => Ok(Self::new::<
+        super::super::$unit > (value)),)+ _ => Err(UnknownUnit), } } } } }
     };
 }
-
 #[macro_export]
 #[doc(hidden)]
 macro_rules! quantity_kind {
-    ($kind:ty) => { $kind };
-    () => { dyn $crate::Kind };
+    ($kind:ty) => {
+        $kind
+    };
+    () => {
+        dyn $crate::Kind
+    };
 }

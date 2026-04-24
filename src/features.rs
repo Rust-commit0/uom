@@ -3,9 +3,10 @@
 #[macro_export]
 #[cfg(feature = "autoconvert")]
 macro_rules! autoconvert {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Does not expand the given block of code when `uom` is compiled without the `autoconvert`
 /// feature.
 #[doc(hidden)]
@@ -14,16 +15,16 @@ macro_rules! autoconvert {
 macro_rules! autoconvert {
     ($($tt:tt)*) => {};
 }
-
 /// Expands the given block of code when `uom` is compiled with the `autoconvert` and `test`
 /// features.
 #[doc(hidden)]
 #[macro_export]
 #[cfg(any(feature = "autoconvert", test))]
 macro_rules! autoconvert_test {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Does not expand the given block of code when `uom` is compiled without the `autoconvert` or
 /// `test` features.
 #[doc(hidden)]
@@ -32,7 +33,6 @@ macro_rules! autoconvert_test {
 macro_rules! autoconvert_test {
     ($($tt:tt)*) => {};
 }
-
 /// Expands the given block of code when `uom` is compiled without the `autoconvert` feature.
 #[doc(hidden)]
 #[macro_export]
@@ -40,15 +40,15 @@ macro_rules! autoconvert_test {
 macro_rules! not_autoconvert {
     ($($tt:tt)*) => {};
 }
-
 /// Does not expand the given block of code when `uom` is compiled with the `autoconvert` feature.
 #[doc(hidden)]
 #[macro_export]
 #[cfg(not(feature = "autoconvert"))]
 macro_rules! not_autoconvert {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Expands to a rust doc test when `uom` is compiled with the `si` and `f32` features.
 ///
 /// Examples:
@@ -62,7 +62,6 @@ macro_rules! doc_example {
         concat!(" ```rust" $(, ",", $options)?, "\n # extern crate uom;")
     };
 }
-
 /// Expands to an ignored rust doc test when `uom` is compiled without the `si` or `f32` features.
 #[doc(hidden)]
 #[macro_export]
@@ -72,15 +71,15 @@ macro_rules! doc_example {
         " ```rust,ignore"
     };
 }
-
 /// Expands the given block of code when `uom` is compiled with the `serde` feature.
 #[doc(hidden)]
 #[macro_export]
 #[cfg(feature = "serde")]
 macro_rules! serde {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Does not expand the given block of code when `uom` is compiled without the `serde` feature.
 #[doc(hidden)]
 #[macro_export]
@@ -88,15 +87,15 @@ macro_rules! serde {
 macro_rules! serde {
     ($($tt:tt)*) => {};
 }
-
 /// Expands the given block of code when `uom` is compiled with the `si` feature.
 #[doc(hidden)]
 #[macro_export]
 #[cfg(feature = "si")]
 macro_rules! si {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Does not expand the given block of code when `uom` is compiled without the `si` feature.
 #[doc(hidden)]
 #[macro_export]
@@ -104,15 +103,15 @@ macro_rules! si {
 macro_rules! si {
     ($($tt:tt)*) => {};
 }
-
 /// Expands the given block of code when `uom` is compiled with the `std` feature.
 #[doc(hidden)]
 #[macro_export]
 #[cfg(feature = "std")]
 macro_rules! std {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Does not expand the given block of code when `uom` is compiled without the `std` feature.
 #[doc(hidden)]
 #[macro_export]
@@ -120,15 +119,15 @@ macro_rules! std {
 macro_rules! std {
     ($($tt:tt)*) => {};
 }
-
 /// Expands the given block of code when `uom` is compiled with the `test` feature.
 #[doc(hidden)]
 #[macro_export]
 #[cfg(test)]
 macro_rules! test {
-    ($($tt:tt)*) => { $($tt)* };
+    ($($tt:tt)*) => {
+        $($tt)*
+    };
 }
-
 /// Does not expand the given block of code when `uom` is compiled without the `test` feature.
 #[doc(hidden)]
 #[macro_export]

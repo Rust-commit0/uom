@@ -151,10 +151,7 @@
 //! [brochure]: https://www.bipm.org/en/publications/si-brochure/
 //! [si]: https://jcgm.bipm.org/vim/en/1.16.html
 //! [nist811]: https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9
-
-// Compile with `no_std` when the `std` feature is not specified.
 #![cfg_attr(not(feature = "std"), no_std)]
-// Rustc lints.
 #![forbid(unsafe_code)]
 #![warn(
     bare_trait_objects,
@@ -168,56 +165,79 @@
     unused_qualifications,
     unused_results
 )]
-// Clippy lints.
 #![cfg_attr(
     clippy,
-    warn(clippy::must_use_candidate, clippy::return_self_not_must_use,),
-    allow(clippy::deprecated_cfg_attr, clippy::excessive_precision, clippy::inline_always,)
+    warn(clippy::must_use_candidate, clippy::return_self_not_must_use),
+    allow(
+        clippy::deprecated_cfg_attr,
+        clippy::excessive_precision,
+        clippy::inline_always,
+    )
 )]
-// Lints allowed in tests because they are unavoidable in the generic code when a type may or may
-// not need to be dereferenced or cloned.
-#![cfg_attr(all(clippy, test), allow(clippy::op_ref, clippy::clone_on_copy, clippy::float_cmp))]
-
-// Fail to compile if no underlying storage type features are specified.
+#![cfg_attr(
+    all(clippy, test),
+    allow(clippy::op_ref, clippy::clone_on_copy, clippy::float_cmp)
+)]
 #[rustfmt::skip]
-#[cfg(not(any(
-    feature = "usize", feature = "u8", feature = "u16", feature = "u32", feature = "u64",
-    feature = "u128",
-    feature = "isize", feature = "i8", feature = "i16", feature = "i32", feature = "i64",
-    feature = "i128",
-    feature = "bigint", feature = "biguint",
-    feature = "rational", feature = "rational32", feature = "rational64", feature = "bigrational",
-    feature = "complex32", feature = "complex64",
-    feature = "f32", feature = "f64", )))]
-compile_error!("A least one underlying storage type must be enabled. See the features section of \
-    uom documentation for available underlying storage type options.");
-
+#[cfg(
+    not(
+        any(
+            feature = "usize",
+            feature = "u8",
+            feature = "u16",
+            feature = "u32",
+            feature = "u64",
+            feature = "u128",
+            feature = "isize",
+            feature = "i8",
+            feature = "i16",
+            feature = "i32",
+            feature = "i64",
+            feature = "i128",
+            feature = "bigint",
+            feature = "biguint",
+            feature = "rational",
+            feature = "rational32",
+            feature = "rational64",
+            feature = "bigrational",
+            feature = "complex32",
+            feature = "complex64",
+            feature = "f32",
+            feature = "f64",
+        )
+    )
+)]
+compile_error!(
+    "A least one underlying storage type must be enabled. See the features section of \
+    uom documentation for available underlying storage type options."
+);
 #[doc(hidden)]
 pub extern crate num_traits;
-
 #[doc(hidden)]
 #[cfg(feature = "bigint-support")]
 pub extern crate num_bigint;
-
 #[doc(hidden)]
 #[cfg(any(feature = "rational-support", feature = "bigint-support"))]
 pub extern crate num_rational;
-
 #[doc(hidden)]
 #[cfg(feature = "complex-support")]
 pub extern crate num_complex;
-
 #[doc(hidden)]
 #[cfg(feature = "serde")]
 pub extern crate serde_core as serde;
-
 #[doc(hidden)]
 pub extern crate typenum;
-
-#[cfg(all(
-    test,
-    any(feature = "f32", feature = "f64", feature = "complex32", feature = "complex64")
-))]
+#[cfg(
+    all(
+        test,
+        any(
+            feature = "f32",
+            feature = "f64",
+            feature = "complex32",
+            feature = "complex64"
+        )
+    )
+)]
 #[macro_use]
 extern crate approx;
 #[cfg(test)]
@@ -226,19 +246,12 @@ extern crate quickcheck;
 #[cfg(test)]
 #[macro_use]
 extern crate static_assertions;
-
-// Conditionally import `core` or `std` based on feature selection.
 #[doc(hidden)]
 pub mod lib {
     #[cfg(not(feature = "std"))]
     pub use core::*;
     #[cfg(feature = "std")]
     pub use std::*;
-
-    // Re-export `ops` module along with `typenum::ops` to provide all types in a single mod. This
-    // allows the `system!` macro to reference all operations by the absolute path. Macro paths and
-    // idents can't easily be combined without a `use` statement that pollutes the macro execution
-    // location's namespace.
     pub mod ops {
         #[cfg(not(feature = "std"))]
         pub use core::ops::*;
@@ -246,131 +259,101 @@ pub mod lib {
         pub use std::ops::*;
         pub use typenum::type_operators::*;
     }
-
-    // Export `panic` module when the `std` feature is not enabled. `RefUnwindSafe` and `UnwindSafe`
-    // traits do not exist in `core` but are conditionally needed in traits defined by `uom` when
-    // `std` is enabled. These definitions work around conditional requirements.
     #[cfg(not(feature = "std"))]
     pub mod panic {
         pub trait RefUnwindSafe {}
         pub trait UnwindSafe {}
     }
 }
-
-// Conditionally import num sub-crate types based on feature selection.
 #[doc(hidden)]
 pub mod num {
     #[cfg(feature = "std")]
     pub use num_traits::float::Float;
     #[cfg(not(feature = "std"))]
     pub use num_traits::float::FloatCore as Float;
-
-    pub use num_traits::{pow, FromPrimitive, Num, One, Saturating, Signed, ToPrimitive, Zero};
-
+    pub use num_traits::{
+        pow, FromPrimitive, Num, One, Saturating, Signed, ToPrimitive, Zero,
+    };
     #[cfg(feature = "bigint-support")]
     pub use num_bigint::{BigInt, BigUint};
-
     #[cfg(feature = "rational-support")]
     pub type Rational = num_rational::Ratio<isize>;
-
     #[cfg(feature = "bigint-support")]
     pub use num_rational::BigRational;
-
     #[cfg(any(feature = "rational-support", feature = "bigint-support"))]
     pub mod rational {
         pub use num_rational::*;
     }
-
     #[cfg(feature = "complex-support")]
     pub mod complex {
         pub use num_complex::*;
     }
 }
-
 /// Primitive traits and types representing basic properties of types.
 pub mod marker {
     /// Trait to denote that a quantity is able to be added with a quantity of the same dimensions.
     /// When a specific quantity's kind inherits this trait `ops::Add` is implemented
     /// automatically.
     pub trait Add {}
-
     /// Trait to denote that a quantity is able to be added with a quantity of the same dimensions.
     /// When a specific quantity's kind inherits this trait `ops::AddAssign` is implemented
     /// automatically.
     pub trait AddAssign {}
-
     /// Trait to denote that a quantity is able to be subtracted with a quantity of the same
     /// dimensions. When a specific quantity's kind inherits this trait `ops::Sub` is implemented
     /// automatically.
     pub trait Sub {}
-
     /// Trait to denote that a quantity is able to be subtracted with a quantity of the same
     /// dimensions. When a specific quantity's kind inherits this trait `ops::SubAssign` is
     /// implemented automatically.
     pub trait SubAssign {}
-
     /// Trait to denote that a quantity is able to be multiplied with a quantity of the same
     /// dimensions. When a specific quantity's kind inherits this trait `ops::Mul` is implemented
     /// automatically.
     pub trait Mul {}
-
     /// Trait to denote that a quantity is able to be multiplied with a quantity of the same
     /// dimensions. When a specific quantity's kind inherits this trait `ops::MulAssign` is
     /// implemented automatically.
     pub trait MulAssign {}
-
     /// Trait to denote that a quantity is able to be divided with a quantity of the same
     /// dimensions. When a specific quantity's kind inherits this trait `ops::Div` is implemented
     /// automatically.
     pub trait Div {}
-
     /// Trait to denote that a quantity is able to be divided with a quantity of the same
     /// dimensions. When a specific quantity's kind inherits this trait `ops::DivAssign` is
     /// implemented automatically.
     pub trait DivAssign {}
-
     /// Trait to denote that a quantity is able to be negated. When a specific quantity's kind
     /// inherits this trait `ops::Neg` is implemented automatically.
     pub trait Neg {}
-
     /// Trait to denote that a quantity is able to calculate a remainder with a quantity of the
     /// same dimensions. When a specific quantity's kind inherits this trait `ops::Rem` is
     /// implemented automatically.
     pub trait Rem {}
-
     /// Trait to denote that a quantity is able to calculate a remainder with a quantity of the
     /// same dimensions. When a specific quantity's kind inherits this trait `ops::RemAssign` is
     /// implemented automatically.
     pub trait RemAssign {}
-
     /// Trait to denote that a quantity is able to perform saturating additions and subtractions
     /// with a quantity of the same dimensions. When a specific quantity's kind inherits this trait
     /// `ops::Saturating` is implemented automatically.
     pub trait Saturating {}
 }
-
 #[macro_use]
 mod features;
-
 #[macro_use]
 mod storage_types;
-
 #[macro_use]
 mod system;
-
 #[macro_use]
 mod quantity;
-
 #[macro_use]
 mod unit;
-
 #[cfg(feature = "si")]
 #[macro_use]
 pub mod si;
-
 #[cfg(test)]
 mod tests;
-
 /// Operations performed on the constant portion of the [conversion factor][factor]. Used to help
 /// guide optimizations when floating point underlying storage types are used.
 ///
@@ -392,11 +375,9 @@ mod tests;
 pub enum ConstantOp {
     /// Hint that the constant is being added to a value.
     Add,
-
     /// Hint that the constant is being subtracted from a value.
     Sub,
 }
-
 /// Trait to identify [units][units] which have a [conversion factor][factor].
 ///
 /// ## Generic Parameters
@@ -407,7 +388,6 @@ pub enum ConstantOp {
 pub trait Conversion<V> {
     /// Conversion factor type specific to the underlying storage type.
     type T: ConversionFactor<V>;
-
     /// Coefficient portion of [conversion factor](https://jcgm.bipm.org/vim/en/1.24.html) for
     /// converting the given unit. To convert to the base unit for the quantity use `(value +
     /// constant()) * coefficient()`. To convert from the base unit, `(value / coefficient()) -
@@ -418,7 +398,6 @@ pub trait Conversion<V> {
     fn coefficient() -> Self::T {
         <Self::T as num::One>::one()
     }
-
     /// Constant portion of [conversion factor](https://jcgm.bipm.org/vim/en/1.24.html) for
     /// converting the given unit. To convert to the base unit for the quantity use `(value +
     /// constant()) * coefficient()`. To convert from the base unit, `(value / coefficient()) -
@@ -431,7 +410,6 @@ pub trait Conversion<V> {
     fn constant(op: ConstantOp) -> Self::T {
         <Self::T as num::Zero>::zero()
     }
-
     /// Instance [conversion factor](https://jcgm.bipm.org/vim/en/1.24.html).
     ///
     /// Default implementation returns the coefficient: `Self::coefficient()`.
@@ -444,32 +422,32 @@ pub trait Conversion<V> {
         Self::coefficient()
     }
 }
-
 /// Trait representing a [conversion factor][factor].
 ///
 /// ## Generic Parameters
 /// * `V`: Underlying storage type trait is implemented for.
 ///
 /// [factor]: https://jcgm.bipm.org/vim/en/1.24.html
-#[allow(unused_qualifications)] // lib:cmp::PartialOrder false positive.
-pub trait ConversionFactor<V>:
-    lib::cmp::PartialOrd
-    + lib::ops::Add<Self, Output = Self>
-    + lib::ops::Sub<Self, Output = Self>
-    + lib::ops::Mul<Self, Output = Self>
-    + lib::ops::Div<Self, Output = Self>
-    + crate::num::Zero
-    + crate::num::One
-{
+#[allow(unused_qualifications)]
+pub trait ConversionFactor<
+    V,
+>: lib::cmp::PartialOrd + lib::ops::Add<
+        Self,
+        Output = Self,
+    > + lib::ops::Sub<
+        Self,
+        Output = Self,
+    > + lib::ops::Mul<
+        Self,
+        Output = Self,
+    > + lib::ops::Div<Self, Output = Self> + crate::num::Zero + crate::num::One {
     /// Raises a `ConversionFactor<V>` to an integer power.
     #[must_use = "method returns a new number and does not mutate the original value"]
     fn powi(self, e: i32) -> Self;
-
     /// Converts a `ConversionFactor<V>` into its underlying storage type.
     #[must_use = "method returns a new number and does not mutate the original value"]
     fn value(self) -> V;
 }
-
 /// Helper trait to identify the zero value of a type at compile time.
 ///
 #[cfg_attr(all(feature = "si", feature = "f32"), doc = " ```rust")]
@@ -483,212 +461,63 @@ pub trait ConstZero {
     /// Constant representing the zero value.
     const ZERO: Self;
 }
-
 /// Default [kind][kind] of quantities to allow addition, subtraction, multiplication, division,
 /// remainder, negation, and saturating addition/subtraction.
 ///
 /// [kind]: https://jcgm.bipm.org/vim/en/1.2.html
-pub trait Kind:
-    marker::Add
-    + marker::AddAssign
-    + marker::Sub
-    + marker::SubAssign
-    + marker::Mul
-    + marker::MulAssign
-    + marker::Div
-    + marker::DivAssign
-    + marker::Rem
-    + marker::RemAssign
-    + marker::Neg
-    + marker::Saturating
-{
-}
-
+pub trait Kind: marker::Add + marker::AddAssign + marker::Sub + marker::SubAssign + marker::Mul + marker::MulAssign + marker::Div + marker::DivAssign + marker::Rem + marker::RemAssign + marker::Neg + marker::Saturating {}
 storage_types! {
-    types: Float;
-
-    impl crate::Conversion<Self> for V {
-        type T = Self;
-
-        #[inline(always)]
-        fn constant(op: crate::ConstantOp) -> Self::T {
-            match op {
-                crate::ConstantOp::Add => -<Self::T as crate::num::Zero>::zero(),
-                crate::ConstantOp::Sub => <Self::T as crate::num::Zero>::zero(),
-            }
-        }
-
-        #[inline(always)]
-        fn conversion(&self) -> Self::T {
-            *self
-        }
-    }
-
-    impl crate::ConversionFactor<Self> for V {
-        #[inline(always)]
-        fn powi(self, e: i32) -> Self {
-            <Self as crate::num::Float>::powi(self, e)
-        }
-
-        #[inline(always)]
-        fn value(self) -> Self {
-            self
-        }
-    }
-
-    impl crate::ConstZero for V {
-        const ZERO: Self = 0.0;
-    }
+    types : Float; impl crate ::Conversion < Self > for V { type T = Self;
+    #[inline(always)] fn constant(op : crate ::ConstantOp) -> Self::T { match op { crate
+    ::ConstantOp::Add => -< Self::T as crate ::num::Zero >::zero(), crate
+    ::ConstantOp::Sub => < Self::T as crate ::num::Zero >::zero(), } } #[inline(always)]
+    fn conversion(& self) -> Self::T { * self } } impl crate ::ConversionFactor < Self >
+    for V { #[inline(always)] fn powi(self, e : i32) -> Self { < Self as crate
+    ::num::Float >::powi(self, e) } #[inline(always)] fn value(self) -> Self { self } }
+    impl crate ::ConstZero for V { const ZERO : Self = 0.0; }
 }
-
 storage_types! {
-    types: PrimInt;
-
-    impl crate::Conversion<V> for V {
-        type T = crate::num::rational::Ratio<V>;
-
-        #[inline(always)]
-        fn conversion(&self) -> Self::T {
-            (*self).into()
-        }
-    }
-
-    impl crate::ConversionFactor<V> for crate::num::rational::Ratio<V> {
-        #[inline(always)]
-        fn powi(self, e: i32) -> Self {
-            self.pow(e)
-        }
-
-        #[inline(always)]
-        fn value(self) -> V {
-            self.to_integer()
-        }
-    }
-
-    impl crate::ConstZero for V {
-        const ZERO: Self = 0;
-    }
+    types : PrimInt; impl crate ::Conversion < V > for V { type T = crate
+    ::num::rational::Ratio < V >; #[inline(always)] fn conversion(& self) -> Self::T { (*
+    self).into() } } impl crate ::ConversionFactor < V > for crate ::num::rational::Ratio
+    < V > { #[inline(always)] fn powi(self, e : i32) -> Self { self.pow(e) }
+    #[inline(always)] fn value(self) -> V { self.to_integer() } } impl crate ::ConstZero
+    for V { const ZERO : Self = 0; }
 }
-
 storage_types! {
-    types: BigInt, BigUint;
-
-    impl crate::Conversion<V> for V {
-        type T = crate::num::rational::Ratio<V>;
-
-        #[inline(always)]
-        fn conversion(&self) -> Self::T {
-            self.clone().into()
-        }
-    }
-
-    impl crate::ConversionFactor<V> for crate::num::rational::Ratio<V> {
-        #[inline(always)]
-        fn powi(self, e: i32) -> Self {
-            match e.cmp(&0) {
-                crate::lib::cmp::Ordering::Equal => <Self as crate::num::One>::one(),
-                crate::lib::cmp::Ordering::Less => crate::num::pow::pow(self.recip(), (-e) as usize),
-                crate::lib::cmp::Ordering::Greater => crate::num::pow::pow(self, e as usize),
-            }
-        }
-
-        #[inline(always)]
-        fn value(self) -> V {
-            self.to_integer()
-        }
-    }
+    types : BigInt, BigUint; impl crate ::Conversion < V > for V { type T = crate
+    ::num::rational::Ratio < V >; #[inline(always)] fn conversion(& self) -> Self::T {
+    self.clone().into() } } impl crate ::ConversionFactor < V > for crate
+    ::num::rational::Ratio < V > { #[inline(always)] fn powi(self, e : i32) -> Self {
+    match e.cmp(& 0) { crate ::lib::cmp::Ordering::Equal => < Self as crate ::num::One
+    >::one(), crate ::lib::cmp::Ordering::Less => crate ::num::pow::pow(self.recip(), (-
+    e) as usize), crate ::lib::cmp::Ordering::Greater => crate ::num::pow::pow(self, e as
+    usize), } } #[inline(always)] fn value(self) -> V { self.to_integer() } }
 }
-
 storage_types! {
-    types: Rational, Rational32, Rational64;
-
-    impl crate::Conversion<V> for V {
-        type T = V;
-
-        #[inline(always)]
-        fn conversion(&self) -> Self::T {
-            *self
-        }
-    }
-
-    impl crate::ConversionFactor<V> for V {
-        #[inline(always)]
-        fn powi(self, e: i32) -> Self {
-            self.pow(e)
-        }
-
-        #[inline(always)]
-        fn value(self) -> V {
-            self
-        }
-    }
+    types : Rational, Rational32, Rational64; impl crate ::Conversion < V > for V { type
+    T = V; #[inline(always)] fn conversion(& self) -> Self::T { * self } } impl crate
+    ::ConversionFactor < V > for V { #[inline(always)] fn powi(self, e : i32) -> Self {
+    self.pow(e) } #[inline(always)] fn value(self) -> V { self } }
 }
-
 storage_types! {
-    types: BigRational;
-
-    impl crate::Conversion<V> for V {
-        type T = V;
-
-        #[inline(always)]
-        fn conversion(&self) -> Self::T {
-            self.clone()
-        }
-    }
-
-    impl crate::ConversionFactor<V> for V {
-        #[inline(always)]
-        fn powi(self, e: i32) -> Self {
-            match e.cmp(&0) {
-                crate::lib::cmp::Ordering::Equal => <Self as crate::num::One>::one(),
-                crate::lib::cmp::Ordering::Less => crate::num::pow::pow(self.recip(), (-e) as usize),
-                crate::lib::cmp::Ordering::Greater => crate::num::pow::pow(self, e as usize),
-            }
-        }
-
-        #[inline(always)]
-        fn value(self) -> V {
-            self
-        }
-    }
+    types : BigRational; impl crate ::Conversion < V > for V { type T = V;
+    #[inline(always)] fn conversion(& self) -> Self::T { self.clone() } } impl crate
+    ::ConversionFactor < V > for V { #[inline(always)] fn powi(self, e : i32) -> Self {
+    match e.cmp(& 0) { crate ::lib::cmp::Ordering::Equal => < Self as crate ::num::One
+    >::one(), crate ::lib::cmp::Ordering::Less => crate ::num::pow::pow(self.recip(), (-
+    e) as usize), crate ::lib::cmp::Ordering::Greater => crate ::num::pow::pow(self, e as
+    usize), } } #[inline(always)] fn value(self) -> V { self } }
 }
-
 storage_types! {
-    types: Complex;
-    impl crate::Conversion<V> for V {
-        type T = VV;
-
-        #[inline(always)]
-        fn constant(op: crate::ConstantOp) -> Self::T {
-            match op {
-                crate::ConstantOp::Add => -<Self::T as crate::num::Zero>::zero(),
-                crate::ConstantOp::Sub => <Self::T as crate::num::Zero>::zero(),
-            }
-        }
-
-        #[inline(always)]
-        fn conversion(&self) -> Self::T {
-            // Conversion factor is the norm of the number. Scaling with length again yields the
-            // same number.
-            self.norm()
-        }
-    }
-
-    impl crate::ConversionFactor<V> for VV {
-        #[inline(always)]
-        fn powi(self, e: i32) -> Self {
-            self.powi(e)
-        }
-
-        #[inline(always)]
-        fn value(self) -> V {
-            // Conversion by scaling (multiplication with only real number). Scaling a normalized
-            // number yields the original number again.
-            V::new(self, 0.0)
-        }
-    }
+    types : Complex; impl crate ::Conversion < V > for V { type T = VV; #[inline(always)]
+    fn constant(op : crate ::ConstantOp) -> Self::T { match op { crate ::ConstantOp::Add
+    => -< Self::T as crate ::num::Zero >::zero(), crate ::ConstantOp::Sub => < Self::T as
+    crate ::num::Zero >::zero(), } } #[inline(always)] fn conversion(& self) -> Self::T {
+    self.norm() } } impl crate ::ConversionFactor < V > for VV { #[inline(always)] fn
+    powi(self, e : i32) -> Self { self.powi(e) } #[inline(always)] fn value(self) -> V {
+    V::new(self, 0.0) } }
 }
-
 /// Utilities for formatting and printing quantities.
 pub mod fmt {
     /// An enum to specify the display style to use.
@@ -696,30 +525,25 @@ pub mod fmt {
     pub enum DisplayStyle {
         /// Display the value and a unit abbreviation, e.g. "1.0 m", "327 s".
         Abbreviation,
-
         /// Display the value and full unit name (pluralized as appropriate),
         /// e.g. "1 kilogram", "756 feet".
         Description,
     }
 }
-
 /// Unicode string slice manipulation for quantities.
 pub mod str {
     use crate::lib::fmt::{self, Display, Formatter};
-
     /// Represents an error encountered while parsing a string into a `Quantity`.
     #[allow(missing_copy_implementations)]
     #[derive(Clone, Debug, Eq, PartialEq)]
     pub enum ParseQuantityError {
         /// No separators (spaces) were encountered.
         NoSeparator,
-
         /// An error occurred while parsing the value (first) portion of the string.
         ///
         /// Due to exhaustiveness and type system limitations, this variant does not encode
         /// the underlying parse error.
         ValueParseError,
-
         /// The unit used wasn't found for this quantity.
         ///
         /// ### Notes
@@ -727,19 +551,11 @@ pub mod str {
         /// unit name (description) is correct.
         UnknownUnit,
     }
-
     impl Display for ParseQuantityError {
         fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-            use ParseQuantityError::{NoSeparator, UnknownUnit, ValueParseError};
-
-            match *self {
-                NoSeparator => write!(f, "no space between quantity and units"),
-                ValueParseError => write!(f, "error parsing unit quantity"),
-                UnknownUnit => write!(f, "unrecognized unit of measure"),
-            }
+            panic!("STUB: not implemented");
         }
     }
-
     #[cfg(feature = "std")]
     impl crate::lib::error::Error for ParseQuantityError {}
 }
